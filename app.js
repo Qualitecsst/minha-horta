@@ -18,8 +18,14 @@ const DEFAULT_SPECIES = [
   { name: 'Alface', emoji: '🥬', ph_min: 5.5, ph_max: 6.5, ec_min: 0.8, ec_max: 1.2, days_to_harvest: 40, continuous: false },
   { name: 'Morango', emoji: '🍓', ph_min: 5.5, ph_max: 6.2, ec_min: 1.0, ec_max: 1.8, days_to_harvest: 80, continuous: true },
   { name: 'Salsinha', emoji: '🌿', ph_min: 5.5, ph_max: 6.5, ec_min: 0.8, ec_max: 1.8, days_to_harvest: 60, continuous: true },
-  { name: 'Cebolinha', emoji: '🧅', ph_min: 6.0, ph_max: 6.7, ec_min: 1.4, ec_max: 1.8, days_to_harvest: 60, continuous: true },
+  { name: 'Cebolinha', emoji: '🌱', ph_min: 6.0, ph_max: 7.0, ec_min: 1.4, ec_max: 2.0, days_to_harvest: 50, continuous: true },
+  { name: 'Pimentão', emoji: '🫑', ph_min: 5.8, ph_max: 6.5, ec_min: 1.8, ec_max: 2.5, days_to_harvest: 90, continuous: true },
+  { name: 'Tomate cereja', emoji: '🍅', ph_min: 5.5, ph_max: 6.5, ec_min: 2.0, ec_max: 3.0, days_to_harvest: 70, continuous: true },
 ];
+// Cebolinha verde (de tempero): não existe emoji, então desenha as folhas finas em SVG.
+// Usado em todo lugar que aceita HTML; em listas de seleção fica o emoji do cadastro.
+const CEBOLINHA_SVG = '<svg class="sp-svg" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="cbl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f1f5e6"/><stop offset=".22" stop-color="#cfe6b8"/><stop offset=".32" stop-color="#43a047"/><stop offset="1" stop-color="#1b6b27"/></linearGradient></defs><g fill="none" stroke="url(#cbl)" stroke-linecap="round" stroke-width="3.2"><path d="M14.5 31 C13 22 9 13 3.5 6"/><path d="M15.5 31 C15 21 13.5 11 11.5 1.5"/><path d="M16.5 31 C17 21 19 11 21.5 2"/><path d="M17.5 31 C19 22 23 14 29 8"/></g></svg>';
+const icon = (sp, fallback = '🌱') => !sp ? fallback : /^cebolinha/i.test(sp.name || '') ? CEBOLINHA_SVG : (sp.emoji || fallback);
 const DEFAULT_SETTINGS = { layout: [4, 5, 5, 6], ph_every_days: 2, change_every_days: 14, reservoir_liters: 50, ph_down_ml_per_l: 0.3, ph_up_ml_per_l: 0.3, notify_enabled: true, notify_hour: 8, heat_alert_c: 30 };
 const UNITS = { g: 'g', un: 'unid.', maco: 'maço(s)', pe: 'pé(s)' };
 const EVENT_KINDS = {
@@ -107,8 +113,8 @@ function reminders() {
   for (const p of active()) {
     const h = harvestInfo(p);
     if (!h.sp || !h.total) continue;
-    if (h.ready) out.push({ ico: h.sp.emoji, title: `${h.sp.name} pronta para colher`, sub: `Tubo ${p.tube}, furo ${p.hole} · ${h.age} dias`, plant: p.id, lvl: 'ok' });
-    else if (h.left > 0 && h.left <= 5) out.push({ ico: h.sp.emoji, title: `${h.sp.name}: colheita em ~${h.left} dia${h.left > 1 ? 's' : ''}`, sub: `Tubo ${p.tube}, furo ${p.hole}`, plant: p.id, lvl: '' });
+    if (h.ready) out.push({ ico: icon(h.sp), title: `${h.sp.name} pronta para colher`, sub: `Tubo ${p.tube}, furo ${p.hole} · ${h.age} dias`, plant: p.id, lvl: 'ok' });
+    else if (h.left > 0 && h.left <= 5) out.push({ ico: icon(h.sp), title: `${h.sp.name}: colheita em ~${h.left} dia${h.left > 1 ? 's' : ''}`, sub: `Tubo ${p.tube}, furo ${p.hole}`, plant: p.id, lvl: '' });
   }
   const lastPhoto = S.photos[0];
   if (active().length && (!lastPhoto || daysSince(lastPhoto.taken_on) >= 7))
@@ -200,7 +206,7 @@ function viewHoje() {
   </div>
   <div class="card"><h2>Na horta</h2>
     <div class="muted small" style="margin-bottom:8px">${active().length} de ${total} furos ocupados</div>
-    <div class="legend">${Object.entries(counts).map(([id, n]) => `<span>${spById(id).emoji} ${esc(spById(id).name)}: <b>${n}</b></span>`).join('') || 'Nenhuma planta cadastrada. Toque em <b>Horta</b> e depois num furo.'}</div>
+    <div class="legend">${Object.entries(counts).map(([id, n]) => `<span>${icon(spById(id))} ${esc(spById(id).name)}: <b>${n}</b></span>`).join('') || 'Nenhuma planta cadastrada. Toque em <b>Horta</b> e depois num furo.'}</div>
   </div>
   ${placarCard()}`;
 }
@@ -213,7 +219,7 @@ function viewHorta() {
     <div class="garden">
     ${lay.map((n, ti) => `<div class="tube"><div class="tube-label">Tubo ${ti + 1}</div><div class="pipe">
       ${Array.from({ length: n }, (_, hi) => { const p = plantAt(ti + 1, hi + 1); const sp = p && spById(p.species_id); const h = p && harvestInfo(p);
-        return p ? `<button class="hole" data-hole="${ti + 1}:${hi + 1}" aria-label="Tubo ${ti + 1} furo ${hi + 1}: ${esc(sp?.name)}">${sp?.emoji || '🌱'}${h.ready ? '<i class="ready"></i>' : ''}<span class="n">${hi + 1}</span></button>`
+        return p ? `<button class="hole" data-hole="${ti + 1}:${hi + 1}" aria-label="Tubo ${ti + 1} furo ${hi + 1}: ${esc(sp?.name)}">${icon(sp)}${h.ready ? '<i class="ready"></i>' : ''}<span class="n">${hi + 1}</span></button>`
                  : `<button class="hole empty" data-hole="${ti + 1}:${hi + 1}" aria-label="Tubo ${ti + 1} furo ${hi + 1}: vazio">+<span class="n">${hi + 1}</span></button>`; }).join('')}
     </div></div>`).join('')}
     </div>
@@ -221,11 +227,11 @@ function viewHorta() {
   </div>
   <div class="card"><h2>Plantas</h2><div class="list">
     ${active().sort((a, b) => a.tube - b.tube || a.hole - b.hole).map(p => { const h = harvestInfo(p);
-      return `<div data-plant="${p.id}" style="cursor:pointer"><span style="font-size:24px">${h.sp?.emoji || '🌱'}</span><div class="grow"><b>${esc(h.sp?.name)}</b> <span class="muted small">T${p.tube}·F${p.hole}</span>
+      return `<div data-plant="${p.id}" style="cursor:pointer"><span style="font-size:24px">${icon(h.sp)}</span><div class="grow"><b>${esc(h.sp?.name)}</b> <span class="muted small">T${p.tube}·F${p.hole}</span>
       <div class="progress"><i style="width:${h.pct}%"></i></div><div class="muted small">${h.age} dias${h.total ? ` · ${h.ready ? 'pronta' : `colheita em ~${h.left} dias`}` : ''}</div></div></div>`; }).join('') || '<div class="muted">Nenhuma planta ainda.</div>'}
   </div></div>
   ${S.plantings.some(p => p.harvested_on) ? `<div class="card"><h2>Já colhidas</h2><div class="list">${S.plantings.filter(p => p.harvested_on).sort((a, b) => b.harvested_on.localeCompare(a.harvested_on)).slice(0, 20).map(p => { const sp = spById(p.species_id);
-      return `<div data-plant="${p.id}" style="cursor:pointer"><span style="font-size:20px">${sp?.emoji || '🌱'}</span><div class="grow">${esc(sp?.name)} <span class="muted small">T${p.tube}·F${p.hole} · ${fmtDate(p.planted_on)} → ${fmtDate(p.harvested_on)} (${Math.round((parseDay(p.harvested_on) - parseDay(p.planted_on)) / DAY)} dias)</span></div></div>`; }).join('')}</div></div>` : ''}`;
+      return `<div data-plant="${p.id}" style="cursor:pointer"><span style="font-size:20px">${icon(sp)}</span><div class="grow">${esc(sp?.name)} <span class="muted small">T${p.tube}·F${p.hole} · ${fmtDate(p.planted_on)} → ${fmtDate(p.harvested_on)} (${Math.round((parseDay(p.harvested_on) - parseDay(p.planted_on)) / DAY)} dias)</span></div></div>`; }).join('')}</div></div>` : ''}`;
 }
 
 function phChart() {
@@ -274,7 +280,7 @@ function viewFotos() {
   <div class="row" style="margin-bottom:14px"><button class="btn primary grow" data-act="foto">📷 Nova foto</button>${store.mode === 'cloud' ? '<button class="btn grow" data-act="diag">🔍 Diagnóstico</button>' : ''}</div>
   ${S.diagnoses.length ? `<div class="card"><h2>🔍 Diagnósticos</h2><div class="list">${S.diagnoses.slice(0, 10).map(diagRow).join('')}</div></div>` : ''}
   ${S.photos.length ? `<div class="photos">${S.photos.map(f => { const p = S.plantings.find(x => x.id === f.planting_id); const sp = p && spById(p.species_id);
-    return `<figure data-photo="${f.id}"><img data-path="${esc(f.path)}" alt="" loading="lazy"><figcaption>${fmtDate(f.taken_on)}${sp ? ' · ' + sp.emoji + ' T' + p.tube + 'F' + p.hole : ' · horta'}</figcaption></figure>`; }).join('')}</div>`
+    return `<figure data-photo="${f.id}"><img data-path="${esc(f.path)}" alt="" loading="lazy"><figcaption>${fmtDate(f.taken_on)}${sp ? ' · ' + icon(sp) + ' T' + p.tube + 'F' + p.hole : ' · horta'}</figcaption></figure>`; }).join('')}</div>`
     : '<div class="card empty-state">Nenhuma foto ainda. Tire uma da horta toda ou de uma planta específica (pelo furo na aba Horta).</div>'}`;
 }
 
@@ -336,7 +342,7 @@ function showPlant(id) {
   const p = S.plantings.find(x => x.id === id); if (!p) return;
   const h = harvestInfo(p); const sp = h.sp;
   const photos = S.photos.filter(f => f.planting_id === id).sort((a, b) => a.taken_on.localeCompare(b.taken_on));
-  sheet(`<div class="row"><span style="font-size:40px">${sp?.emoji || '🌱'}</span><div class="grow"><h3>${esc(sp?.name)}</h3>
+  sheet(`<div class="row"><span style="font-size:40px">${icon(sp)}</span><div class="grow"><h3>${esc(sp?.name)}</h3>
       <div class="muted small">Tubo ${p.tube}, furo ${p.hole} · plantada em ${fmtDate(p.planted_on)}${p.harvested_on ? ` · colhida em ${fmtDate(p.harvested_on)}` : ''}</div></div></div>
     ${!p.harvested_on && h.total ? `<div style="margin-top:12px"><div class="row small"><span class="grow">${h.age} dias</span><span class="muted">${h.ready ? 'pronta para colher' : `colheita em ~${h.left} dias`}</span></div><div class="progress"><i style="width:${h.pct}%"></i></div></div>` : ''}
     ${p.last_harvest_on ? `<div class="muted small">Último corte/colheita: ${fmtDate(p.last_harvest_on)}</div>` : ''}
@@ -363,7 +369,7 @@ function showPlant(id) {
 function formHarvest(p) {
   const sp = spById(p.species_id);
   const lastUnit = S.harvests.find(h => h.species_id === p.species_id)?.unit || (/morango/i.test(sp?.name || '') ? 'un' : 'g');
-  sheet(`<h3>Colher ${sp?.emoji || ''} ${esc(sp?.name)}</h3><div class="muted small">Tubo ${p.tube}, furo ${p.hole}</div><form>
+  sheet(`<h3>Colher ${icon(sp, '')} ${esc(sp?.name)}</h3><div class="muted small">Tubo ${p.tube}, furo ${p.hole}</div><form>
     <div class="grid2"><div><label>Quanto colheu</label><input name="qty" type="number" step="any" min="0" inputmode="decimal" placeholder="ex.: 250" autofocus></div>
     <div><label>Unidade</label><select name="unit">${Object.entries(UNITS).map(([k, v]) => `<option value="${k}" ${k === lastUnit ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
     <label>Data</label><input name="date" type="date" value="${todayISO()}" max="${todayISO()}">
@@ -396,7 +402,7 @@ function placar(list = S.harvests) {
 }
 function placarRows(rows) {
   const medal = ['🥇', '🥈', '🥉'];
-  return rows.map((r, i) => `<div><span style="font-size:22px">${r.sp?.emoji || '🌱'}</span><div class="grow"><b>${esc(r.sp?.name || 'Outra')}</b> <span class="muted small">${r.n} colheita${r.n > 1 ? 's' : ''}</span>
+  return rows.map((r, i) => `<div><span style="font-size:22px">${icon(r.sp)}</span><div class="grow"><b>${esc(r.sp?.name || 'Outra')}</b> <span class="muted small">${r.n} colheita${r.n > 1 ? 's' : ''}</span>
     <div class="small">${Object.entries(r.tot).map(([u, q]) => fmtQty(q, u)).join(' + ') || '<span class="muted">sem quantidade anotada</span>'}</div></div><span style="font-size:20px">${medal[i] || ''}</span></div>`).join('');
 }
 function placarCard() {
@@ -414,7 +420,7 @@ function showHarvests() {
     <div class="muted small" style="margin-top:12px">Desde o começo</div><div class="list">${placarRows(placar()) || '<div class="muted small">Nenhuma colheita ainda.</div>'}</div>
     <h3 style="margin-top:16px;font-size:15px">Todas as colheitas</h3>
     <div class="list">${S.harvests.map(h => { const sp = spById(h.species_id); const p = S.plantings.find(x => x.id === h.planting_id);
-      return `<div><span style="font-size:20px">${sp?.emoji || '🌱'}</span><div class="grow"><b>${esc(sp?.name)}</b> ${h.qty != null ? '· ' + fmtQty(h.qty, h.unit) : ''}<div class="muted small">${fmtDate(h.harvested_on)}${p ? ` · T${p.tube}F${p.hole}` : ''}${h.final ? ' · colheita final' : ''}${h.note ? ' · ' + esc(h.note) : ''}</div></div><button class="btn" data-del-h="${h.id}" aria-label="Apagar">🗑️</button></div>`; }).join('') || '<div class="muted small">Nada ainda.</div>'}</div>
+      return `<div><span style="font-size:20px">${icon(sp)}</span><div class="grow"><b>${esc(sp?.name)}</b> ${h.qty != null ? '· ' + fmtQty(h.qty, h.unit) : ''}<div class="muted small">${fmtDate(h.harvested_on)}${p ? ` · T${p.tube}F${p.hole}` : ''}${h.final ? ' · colheita final' : ''}${h.note ? ' · ' + esc(h.note) : ''}</div></div><button class="btn" data-del-h="${h.id}" aria-label="Apagar">🗑️</button></div>`; }).join('') || '<div class="muted small">Nada ainda.</div>'}</div>
     <div class="actions"><button class="btn" data-close>Fechar</button></div>`,
     (el, close) => el.querySelectorAll('[data-del-h]').forEach(b => b.onclick = async () => { if (!confirm('Apagar esta colheita do placar?')) return;
       await store.remove('harvests', b.dataset.delH); S.harvests = S.harvests.filter(x => x.id !== b.dataset.delH); close(); render(); showHarvests(); }));
@@ -497,7 +503,7 @@ async function viewPhoto(id) {
   const f = S.photos.find(x => x.id === id); if (!f) return;
   const p = S.plantings.find(x => x.id === f.planting_id); const sp = p && spById(p.species_id);
   const v = document.createElement('div'); v.className = 'viewer';
-  v.innerHTML = `<img alt=""><div class="bar"><div class="grow small">${fmtDate(f.taken_on)}${sp ? ` · ${sp.emoji} ${esc(sp.name)} T${p.tube}F${p.hole}` : ' · horta'}${f.note ? '<br>' + esc(f.note) : ''}</div>
+  v.innerHTML = `<img alt=""><div class="bar"><div class="grow small">${fmtDate(f.taken_on)}${sp ? ` · ${icon(sp)} ${esc(sp.name)} T${p.tube}F${p.hole}` : ' · horta'}${f.note ? '<br>' + esc(f.note) : ''}</div>
     <button class="btn danger" data-a="del">Apagar</button><button class="btn" data-a="x">Fechar</button></div>`;
   document.body.appendChild(v);
   $('img', v).src = await store.photoUrl(f.path);
@@ -522,7 +528,7 @@ function showSettings() {
     <div class="muted small" id="push-st">Verificando…</div>
     <div class="actions"><button class="btn" data-a="push-on">Ativar neste celular</button><button class="btn" data-a="push-test">Enviar teste</button></div>` : ''}
     <h3 style="margin-top:20px;font-size:15px">Plantas e faixas ideais</h3>
-    <div class="list">${S.species.map(s => `<div data-sp="${s.id}" style="cursor:pointer"><span style="font-size:22px">${s.emoji}</span><div class="grow"><b>${esc(s.name)}</b><div class="muted small">pH ${fmt1(s.ph_min)}–${fmt1(s.ph_max)} · EC ${fmt1(s.ec_min)}–${fmt1(s.ec_max)} · ${s.days_to_harvest} dias${s.continuous ? ' · colheita contínua' : ''}</div></div><span class="muted">›</span></div>`).join('')}</div>
+    <div class="list">${S.species.map(s => `<div data-sp="${s.id}" style="cursor:pointer"><span style="font-size:22px">${icon(s)}</span><div class="grow"><b>${esc(s.name)}</b><div class="muted small">pH ${fmt1(s.ph_min)}–${fmt1(s.ph_max)} · EC ${fmt1(s.ec_min)}–${fmt1(s.ec_max)} · ${s.days_to_harvest} dias${s.continuous ? ' · colheita contínua' : ''}</div></div><span class="muted">›</span></div>`).join('')}</div>
     <button class="btn block" data-a="newsp" style="margin-top:8px">+ Nova espécie</button>
     <div class="actions"><button class="btn" data-a="export">Exportar dados</button>${store.mode === 'cloud' ? '<button class="btn danger" data-a="out">Sair</button>' : ''}</div>
     <div class="muted small" style="margin-top:10px">${store.mode === 'cloud' ? 'Dados salvos na nuvem (Supabase).' : 'Dados salvos só neste aparelho.'}</div>
@@ -676,12 +682,12 @@ function diagRow(d) {
   const p = S.plantings.find(x => x.id === d.planting_id); const sp = p && spById(p.species_id);
   const first = (d.result || '').replace(/\*\*[^*]+\*\*/, '').split('\n').find(l => l.trim()) || '';
   return `<div data-diag="${d.id}" style="cursor:pointer">${d.photo_path ? `<img data-path="${esc(d.photo_path)}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;background:var(--surface-2)">` : '<span style="font-size:24px">🔍</span>'}
-    <div class="grow"><b>${sp ? sp.emoji + ' ' + esc(sp.name) : 'Planta'}</b> <span class="muted small">${fmtDate(d.created_at)}</span><div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(first.trim())}</div></div><span class="muted">›</span></div>`;
+    <div class="grow"><b>${sp ? icon(sp) + ' ' + esc(sp.name) : 'Planta'}</b> <span class="muted small">${fmtDate(d.created_at)}</span><div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(first.trim())}</div></div><span class="muted">›</span></div>`;
 }
 function showDiag(d) {
   if (!d) return;
   const p = S.plantings.find(x => x.id === d.planting_id); const sp = p && spById(p.species_id);
-  sheet(`<h3>🔍 ${sp ? sp.emoji + ' ' + esc(sp.name) : 'Diagnóstico'}</h3><div class="muted small">${fmtDateTime(d.created_at)}${p ? ` · T${p.tube}F${p.hole}` : ''}</div>
+  sheet(`<h3>🔍 ${sp ? icon(sp) + ' ' + esc(sp.name) : 'Diagnóstico'}</h3><div class="muted small">${fmtDateTime(d.created_at)}${p ? ` · T${p.tube}F${p.hole}` : ''}</div>
     ${d.photo_path ? `<img data-path="${esc(d.photo_path)}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:10px;background:var(--surface-2)">` : ''}
     ${d.question ? `<div class="small" style="margin-top:10px"><b>Sua pergunta:</b> ${esc(d.question)}</div>` : ''}
     <div class="card small" style="margin:12px 0 0;background:var(--surface-2);line-height:1.5">${mdLite(d.result || '')}</div>
